@@ -20,6 +20,8 @@ Team names follow the selected season in ratings, matchup controls, and weekly p
 
 The app loads completed game data from remote sources, supports CSV import, and stores preferences and cached results in browser storage. Source details are available in the app.
 
+Weekly game cards show the betting spread from the loaded schedule. The calculator shows the same line when the teams and venue match a game in the selected schedule week. A minus sign identifies the favorite. Pick’em means a zero spread. CSV imports can include the optional nflverse `spread_line` column, where a positive value favors the designated home team.
+
 Below the matchup calculator, weekly schedule predictions show unplayed games only. Completed games are omitted; fully played weeks show “No unplayed games remaining.” It defaults to the first week with unplayed games (or the final scheduled week after the season), shows home/neutral venue and predicted margins, and lets you select a game to populate the calculator. Weekly predictions always use that season's results from Week 1 through the preceding week, excluding all selected-week results. The actual ratings cutoff is displayed. Selecting a game updates the calculator's rating range to match its prediction. Early weeks without enough history show predictions as unavailable; imported schedules may be incomplete.
 
 ## Rating methods

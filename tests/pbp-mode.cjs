@@ -266,6 +266,18 @@ function assertSnapshotResults(h, snap, season) {
     assertSnapshotResults(h, w10, 2026);
     h.run('updateMatchup()'); // The real renderResultsTable does this; the harness replaces rendering.
     assert.equal(h.node('matchup-result').textContent, target.children[2].textContent);
+    assert.equal(target.children[3].textContent, 'Betting spread: Unavailable');
+    const spreadCsv = header + ',spread_line\n' + csv2026.split('\n')[1] + ',';
+    for (const [raw, expected] of [['3.5', 'Washington Commanders −3.5'], ['-2', 'Cincinnati Bengals −2'], ['0', 'Pick’em'], ['', 'Unavailable'], ['NA', 'Unavailable']]) {
+        const parsed = h.context.parseCSV(spreadCsv + raw, true)[0];
+        upcoming[0].spread_line = parsed.spread_line;
+        h.run('renderWeeklySchedule()');
+        assert.equal(h.node('weekly-games').children[0].children[3].textContent, 'Betting spread: ' + expected);
+        assert.equal(h.node('matchup-spread').textContent, 'Betting spread (Week 11): ' + expected);
+    }
+    await h.node('matchup-venue').change('neutral');
+    assert.match(h.node('matchup-spread').textContent, /No scheduled game/);
+    await h.node('matchup-venue').change('b');
     h.run("location.hash = ''; showView()");
 
     // Switch back: End Week stays where the user put it (Week 10); the forced Start Week returns to Week 2.

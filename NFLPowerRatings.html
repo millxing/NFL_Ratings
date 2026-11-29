@@ -150,7 +150,8 @@
         .matchup-forecast { padding:20px; margin:24px 0; background:var(--surface); border-left:3px solid var(--accent); }
         #matchup-result { margin:0; font-size:24px; font-weight:600; }
         #matchup-detail { margin:6px 0 0; color:var(--muted); font-size:14px; max-width:720px; }
-        #matchup-detail:empty { display:none; }
+        #matchup-spread { margin:6px 0 0; }
+        #matchup-spread:empty, #matchup-detail:empty { display:none; }
         #matchup-result.is-notice { font-size:16px; color:var(--muted); }
         .weekly-schedule { margin:24px 0 32px; padding:18px; border:1px solid var(--line); border-radius:8px; background:var(--surface); }
         .weekly-schedule__header { display:flex; align-items:end; justify-content:space-between; flex-wrap:wrap; gap:16px; }
@@ -160,6 +161,7 @@
         .weekly-game { display:flex; flex-direction:column; align-items:flex-start; gap:6px; text-align:left; padding:14px; border:1px solid var(--line); border-radius:5px; color:var(--text); background:var(--bg); font:inherit; }
         .weekly-game:hover:enabled { border-color:var(--accent); }
         .weekly-game:disabled { opacity:1; cursor:default; }
+        .weekly-game__spread { font-size:14px; }
         .weekly-game__date { font-size:12px; color:var(--muted); }
         .weekly-game__teams { font-size:14px; font-weight:600; }
         .weekly-game__prediction { color:var(--accent); font-size:14px; }
@@ -346,7 +348,7 @@
                 <div class="form-field"><label for="matchup-b" class="form-field__label">Team B</label><select id="matchup-b" class="form-field__select"></select></div>
                 <div class="form-field"><label for="matchup-venue" class="form-field__label">Venue</label><select id="matchup-venue" class="form-field__select"><option value="neutral">Neutral field</option><option value="a">Team A home</option><option value="b">Team B home</option></select></div>
               </div>
-              <div class="matchup-forecast"><p id="matchup-result" aria-live="polite"></p><p id="matchup-detail"></p></div>
+              <div class="matchup-forecast"><p id="matchup-result" aria-live="polite"></p><p id="matchup-spread" aria-live="polite"></p><p id="matchup-detail"></p></div>
               <div class="table-container" tabindex="0" role="region" aria-label="Matchup statistics"><table class="results-table"><thead><tr><th title="Rank by power rating, with the highest-rated team first">Rank</th><th title="NFL team name">Team</th><th data-rating-header title="Points per game above or below an average team on a neutral field, from the selected games, adjusted for opponents">Rating</th><th class="pbp-only" title="Offense part of the Efficiency rating, in points per game above (+) or below (−) an average team, from opponent-adjusted offensive success per play. Offense + Defense + Special teams = Rating. Positive is better.">Off.</th><th class="pbp-only" title="Defense part of the Efficiency rating, in points per game above (+) or below (−) an average team, from opponent-adjusted success per play allowed. Offense + Defense + Special teams = Rating. Positive is better.">Def.</th><th class="pbp-only" title="Special-teams part of the Efficiency rating, in points per game above (+) or below (−) an average team, from expected points on kickoffs, punts, field goals and extra points. Not adjusted for opponents. Offense + Defense + Special teams = Rating. Positive is better.">ST</th><th title="Wins in completed games over the selected week range">W</th><th title="Losses in completed games over the selected week range">L</th><th title="Ties in completed games over the selected week range">T</th><th title="Points for: total points scored in completed games over the selected week range">PF</th><th title="Points against: total points allowed in completed games over the selected week range">PA</th><th title="Average point differential per game (points scored minus points allowed) over the selected week range">DIFF</th><th class="pd-only" title="Strength of schedule adjustment: Rating minus average point differential over the selected week range">SOS</th></tr></thead><tbody id="matchup-stats"></tbody></table></div>
               <div class="mobile-matchup" id="mobile-matchup"></div>
               </div>
@@ -1282,6 +1284,7 @@
                 awayScore: columnMap.away_score,
                 location: columnMap.location,
                 gameday: columnMap.gameday,
+                spreadLine: columnMap.spread_line,
             };
 
             // Validate required columns exist
@@ -1319,7 +1322,10 @@
                 const homeScore = hasResult ? Number(homeScoreRaw) : null;
                 const awayScore = hasResult ? Number(awayScoreRaw) : null;
 
+                const spreadRaw = values[indices.spreadLine]?.trim();
+                const spread = spreadRaw ? Number(spreadRaw) : NaN;
                 games.push({
+                    spread_line: Number.isFinite(spread) ? spread : null,
                     game_id: indices.gameId !== undefined ? values[indices.gameId] : `game_${i}`,
                     season,
                     week,
@@ -2497,6 +2503,32 @@
             return {away, home, venue, margin: result.margin, text: forecastText(first, second, result.margin),
                 detail: forecastDetail(first, second, result, venue, forecast.season)};
         }
+        function bettingSpread(game) {
+            const line = game.spread_line;
+            if (!Number.isFinite(line)) return 'Unavailable';
+            if (line === 0) return 'Pick’em';
+            // nflverse gives the favored designated home team a positive line.
+            const favorite = line > 0 ? game.home_team : game.away_team;
+            return `${teamNameForSeason(favorite, game.season)} −${Math.abs(line)}`;
+        }
+        function updateMatchupSpread() {
+            const season = Number(elements.seasonSelect.value);
+            const week = Number(document.getElementById('schedule-week').value);
+            const a = document.getElementById('matchup-a').value;
+            const b = document.getElementById('matchup-b').value;
+            const venue = document.getElementById('matchup-venue').value;
+            const game = appState.schedule.find(game => {
+                if (game.season !== season || game.week !== week) return false;
+                const home = normalizeTeamAbbr(game.home_team);
+                const away = normalizeTeamAbbr(game.away_team);
+                if (!(a === home && b === away || a === away && b === home)) return false;
+                if (game.location === 'Neutral') return venue === 'neutral';
+                return game.location === 'Home' && venue === (a === home ? 'a' : 'b');
+            });
+            document.getElementById('matchup-spread').textContent = a === b || !week ? ''
+                : game ? `Betting spread (${WEEK_LABELS[week]}): ${bettingSpread(game)}`
+                : `No scheduled game for this matchup and venue in ${WEEK_LABELS[week]}.`;
+        }
         function renderWeeklySchedule() {
             const season = Number(elements.seasonSelect.value);
             const games = appState.schedule.filter(game => game.season === season);
@@ -2509,6 +2541,7 @@
             select.replaceChildren();
             for (const number of weeks) select.add(new Option(WEEK_LABELS[number], number));
             select.value = String(week ?? '');
+            updateMatchupSpread();
             select.disabled = appState.loadingData || !weeks.length;
             document.getElementById('weekly-title').textContent = `${season || ''} weekly predictions`.trim();
             const container = document.getElementById('weekly-games');
@@ -2550,7 +2583,10 @@
                 result.className = 'weekly-game__prediction';
                 result.textContent = prediction?.text || 'Prediction unavailable';
                 if (prediction) button.title = prediction.detail;
-                button.append(date, teams, result);
+                const spread = document.createElement('span');
+                spread.className = 'weekly-game__spread';
+                spread.textContent = `Betting spread: ${bettingSpread(game)}`;
+                button.append(date, teams, result, spread);
                 if (prediction) button.addEventListener('click', async () => {
                     if (appState.loadingData) return;
                     document.getElementById('matchup-a').value = prediction.away;
@@ -2569,6 +2605,7 @@
             return a - b + (venue === 'a' ? hfa : venue === 'b' ? -hfa : 0);
         }
         function updateMatchup() {
+            updateMatchupSpread();
             const a = document.getElementById('matchup-a').value;
             const b = document.getElementById('matchup-b').value;
             const output = document.getElementById('matchup-result');
