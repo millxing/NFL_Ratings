@@ -155,7 +155,8 @@
         #matchup-result.is-notice { font-size:16px; color:var(--muted); }
         .weekly-schedule { margin:24px 0 32px; padding:18px; border:1px solid var(--line); border-radius:8px; background:var(--surface); }
         .weekly-schedule__header { display:flex; align-items:end; justify-content:space-between; flex-wrap:wrap; gap:16px; }
-        .weekly-schedule__header .form-field { min-width:160px; }
+        .weekly-schedule__controls { display:flex; align-items:end; flex-wrap:wrap; gap:12px; max-width:100%; }
+        .weekly-schedule__controls .form-field { min-width:0; }
         .weekly-schedule__note { font-size:14px; color:var(--muted); margin:12px 0; }
         .weekly-games { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr)); gap:10px; }
         .weekly-game { display:flex; flex-direction:column; align-items:flex-start; gap:6px; text-align:left; padding:14px; border:1px solid var(--line); border-radius:5px; color:var(--text); background:var(--bg); font:inherit; }
@@ -355,7 +356,10 @@
               <section class="weekly-schedule" aria-labelledby="weekly-title">
                 <div class="weekly-schedule__header">
                   <h2 id="weekly-title">Weekly predictions</h2>
-                  <div class="form-field"><label for="schedule-week" class="form-field__label">Schedule week</label><select id="schedule-week" class="form-field__select" disabled></select></div>
+                  <div class="weekly-schedule__controls">
+                    <div class="form-field"><label for="matchup-method" class="form-field__label">Rating method</label><select id="matchup-method" class="form-field__select"></select></div>
+                    <div class="form-field"><label for="schedule-week" class="form-field__label">Schedule week</label><select id="schedule-week" class="form-field__select" disabled></select></div>
+                  </div>
                 </div>
                 <p id="schedule-context" class="weekly-schedule__note" role="status"></p>
                 <div id="weekly-games" class="weekly-games"></div>
@@ -549,6 +553,7 @@
             startWeekSelect: document.getElementById('start-week-select'),
             endWeekSelect: document.getElementById('end-week-select'),
             methodSelect: document.getElementById('method-select'),
+            matchupMethod: document.getElementById('matchup-method'),
             statusMessage: document.getElementById('status-message'),
             resultsSection: document.getElementById('results-section'),
             resultsBody: document.getElementById('results-body'),
@@ -2303,6 +2308,7 @@
             const method = appState.method;
             document.documentElement?.setAttribute('data-method', method);
             elements.methodSelect.value = method;
+            elements.matchupMethod.value = method;
             // Each method starts sorted by Rating.
             appState.sortColumn = 'rating';
             appState.sortDirection = 'desc';
@@ -2310,8 +2316,8 @@
             document.querySelectorAll('[data-rating-header]').forEach(header => setColumnDescription(header, RATING_DESCRIPTIONS[method]));
             document.getElementById('hfa-display').title = HFA_DESCRIPTIONS[method];
         }
-        async function handleMethodChange() {
-            const method = elements.methodSelect.value === 'pbp' ? 'pbp' : 'pd';
+        async function handleMethodChange(event) {
+            const method = event.target.value === 'pbp' ? 'pbp' : 'pd';
             if (method === appState.method) return;
             document.getElementById('range-adjustment').textContent = '';
             // Season and weeks stay the same across methods. Efficiency can only
@@ -2466,8 +2472,8 @@
                 gap: first.rating - second.rating, shares, hfa: settings.forecastHfa,
             };
         }
-        function forecastText(first, second, margin) {
-            return Math.abs(margin) < 0.05 ? 'Even matchup' : `${margin > 0 ? first.teamName : second.teamName} by ${Math.abs(margin).toFixed(1)} points`;
+        function marginText(firstName, secondName, margin) {
+            return Math.abs(margin) < 0.05 ? 'Even matchup' : `${margin > 0 ? firstName : secondName} by ${Math.abs(margin).toFixed(1)} points`;
         }
         // One sentence from the rating gap to the forecast, e.g. "Rating gap: SF +10.0. The forecast
         // counts 70% of each rating (9 games), plus 1.7 points home field for SEA."
@@ -2500,16 +2506,14 @@
             const venue = game.location === 'Neutral' ? 'neutral' : 'b';
             const result = forecastMargin(first, second, venue, forecast.method, forecast.season);
             if (!result) return null;
-            return {away, home, venue, margin: result.margin, text: forecastText(first, second, result.margin),
+            return {away, home, venue, margin: result.margin, text: marginText(first.teamName, second.teamName, result.margin),
                 detail: forecastDetail(first, second, result, venue, forecast.season)};
         }
         function bettingSpread(game) {
             const line = game.spread_line;
             if (!Number.isFinite(line)) return 'Unavailable';
-            if (line === 0) return 'Pick’em';
-            // nflverse gives the favored designated home team a positive line.
-            const favorite = line > 0 ? game.home_team : game.away_team;
-            return `${teamNameForSeason(favorite, game.season)} −${Math.abs(line)}`;
+            // A positive nflverse spread favors the designated home team.
+            return marginText(teamNameForSeason(game.home_team, game.season), teamNameForSeason(game.away_team, game.season), line);
         }
         function updateMatchupSpread() {
             const season = Number(elements.seasonSelect.value);
@@ -2526,7 +2530,7 @@
                 return game.location === 'Home' && venue === (a === home ? 'a' : 'b');
             });
             document.getElementById('matchup-spread').textContent = a === b || !week ? ''
-                : game ? `Betting spread (${WEEK_LABELS[week]}): ${bettingSpread(game)}`
+                : game ? `Sportsbook: ${bettingSpread(game)}`
                 : `No scheduled game for this matchup and venue in ${WEEK_LABELS[week]}.`;
         }
         function renderWeeklySchedule() {
@@ -2581,11 +2585,11 @@
                 teams.textContent = `${teamNameForSeason(game.away_team, season)} ${game.location === 'Neutral' ? 'vs.' : 'at'} ${teamNameForSeason(game.home_team, season)}${game.location === 'Neutral' ? ' · Neutral' : ''}`;
                 const result = document.createElement('span');
                 result.className = 'weekly-game__prediction';
-                result.textContent = prediction?.text || 'Prediction unavailable';
+                result.textContent = `Model: ${prediction?.text || 'Unavailable'}`;
                 if (prediction) button.title = prediction.detail;
                 const spread = document.createElement('span');
                 spread.className = 'weekly-game__spread';
-                spread.textContent = `Betting spread: ${bettingSpread(game)}`;
+                spread.textContent = `Sportsbook: ${bettingSpread(game)}`;
                 button.append(date, teams, result, spread);
                 if (prediction) button.addEventListener('click', async () => {
                     if (appState.loadingData) return;
@@ -2626,7 +2630,7 @@
             const place = venue.value;
             const forecast = forecastMargin(first, second, place, appState.method, season);
             if (!forecast) { output.textContent = `Forecast unavailable: ${forecastSettingsMessage()}`; return; }
-            output.textContent = forecastText(first, second, forecast.margin);
+            output.textContent = `Model: ${marginText(first.teamName, second.teamName, forecast.margin)}`;
             detail.textContent = forecastDetail(first, second, forecast, place, season);
         }
         async function initializeV2() {
@@ -2636,8 +2640,10 @@
                 select.addEventListener('change', () => { updateMatchup(); savePreferences(); });
             }
             document.getElementById('matchup-b').selectedIndex = 1;
-            elements.methodSelect.replaceChildren(...Object.entries(METHOD_MENU_LABELS).map(([value, label]) => new Option(label, value)));
-            elements.methodSelect.addEventListener('change', handleMethodChange);
+            for (const select of [elements.methodSelect, elements.matchupMethod]) {
+                select.replaceChildren(...Object.entries(METHOD_MENU_LABELS).map(([value, label]) => new Option(label, value)));
+                select.addEventListener('change', handleMethodChange);
+            }
             document.getElementById('matchup-venue').addEventListener('change', () => { updateMatchup(); savePreferences(); });
             document.getElementById('import-data').onclick = () => { elements.fileUpload.click(); };
             const refresh = document.getElementById('refresh-data');

@@ -46,7 +46,7 @@ function harness({ fail = false, storage = new Map(), csvText, now = '2025-11-07
         get classList() { const node = this; return {add(...names) { node.className = [...new Set([...node.className.split(' ').filter(Boolean),...names])].join(' '); }, remove(...names) { node.className = node.className.split(' ').filter(v => !names.includes(v)).join(' '); }, toggle(name, force) { if (force ?? !node.className.split(' ').includes(name)) this.add(name); else this.remove(name); }}; }
     }
     const nodes = new Map();
-    const selects = ['season-select','method-select','start-week-select','end-week-select','matchup-a','matchup-b','matchup-venue','schedule-week'];
+    const selects = ['season-select','method-select','matchup-method','start-week-select','end-week-select','matchup-a','matchup-b','matchup-venue','schedule-week'];
     const node = id => { if (!nodes.has(id)) nodes.set(id,new Node(selects.includes(id) ? 'select' : '')); return nodes.get(id); };
     const options = ['neutral','a','b'];
     options.forEach(value => { const option = new Node(); option.value = value; node('matchup-venue').add(option); });

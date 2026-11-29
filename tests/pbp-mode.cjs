@@ -177,12 +177,12 @@ function assertSnapshotResults(h, snap, season) {
     await h.node('matchup-venue').change('neutral');
     const neutral = forecastOf(s2026, w10, 'SF', 'SEA', 'neutral');
     assert.ok(Math.abs(neutral) < Math.abs(points(w10, 'SF') - points(w10, 'SEA')), 'The forecast counts only part of the rating gap');
-    assert.equal(h.node('matchup-result').textContent, `San Francisco 49ers by ${neutral.toFixed(1)} points`);
+    assert.equal(h.node('matchup-result').textContent, `Model: San Francisco 49ers by ${neutral.toFixed(1)} points`);
     assert.match(h.node('matchup-detail').textContent, /^Rating gap: SF \+\d+\.\d\. The forecast counts \d+% of /);
     for (const venue of ['a', 'b']) {
         await h.node('matchup-venue').change(venue);
         const expected = forecastOf(s2026, w10, 'SF', 'SEA', venue);
-        assert.equal(h.node('matchup-result').textContent, `${expected > 0 ? 'San Francisco 49ers' : 'Seattle Seahawks'} by ${Math.abs(expected).toFixed(1)} points`);
+        assert.equal(h.node('matchup-result').textContent, `Model: ${expected > 0 ? 'San Francisco 49ers' : 'Seattle Seahawks'} by ${Math.abs(expected).toFixed(1)} points`);
         assert.match(h.node('matchup-detail').textContent, new RegExp(`plus ${s2026.calibration.forecastHfa.toFixed(1)} points home field for ${venue === 'a' ? 'SF' : 'SEA'}\\.$`));
     }
     await h.node('matchup-venue').change('neutral');
@@ -231,7 +231,7 @@ function assertSnapshotResults(h, snap, season) {
         const home = h.context.normalizeTeamAbbr(game.home_team);
         const expected = forecastOf(s2026, w10, away, home, game.location === 'Neutral' ? 'neutral' : 'b');
         close(prediction.margin, expected, `${away} at ${home}`);
-        assert.equal(buttons[i].children[2].textContent, prediction.text);
+        assert.equal(buttons[i].children[2].textContent, `Model: ${prediction.text}`);
         assert.equal(buttons[i].title, prediction.detail);
     });
     const neutralGame = h.context.schedulePrediction({away_team: 'MIN', home_team: 'SF', location: 'Neutral'}, forecast11);
@@ -254,7 +254,7 @@ function assertSnapshotResults(h, snap, season) {
     await h.node('schedule-week').change('13');
     assert.match(h.node('schedule-context').textContent, /^Efficiency predictions unavailable: Week 13 needs ratings through Week 12, but Efficiency data currently ends at Week 11\./);
     assert.ok(h.node('weekly-games').children.length > 0);
-    assert.ok(h.node('weekly-games').children.every(b => b.disabled && b.children[2].textContent === 'Prediction unavailable'));
+    assert.ok(h.node('weekly-games').children.every(b => b.disabled && b.children[2].textContent === 'Model: Unavailable'));
     // Clicking a prediction synchronizes the calculator with the same snapshot.
     await h.node('schedule-week').change('11');
     const target = h.node('weekly-games').children.find(b => /Cincinnati/.test(b.children[1].textContent));
@@ -266,22 +266,26 @@ function assertSnapshotResults(h, snap, season) {
     assertSnapshotResults(h, w10, 2026);
     h.run('updateMatchup()'); // The real renderResultsTable does this; the harness replaces rendering.
     assert.equal(h.node('matchup-result').textContent, target.children[2].textContent);
-    assert.equal(target.children[3].textContent, 'Betting spread: Unavailable');
+    assert.equal(target.children[3].textContent, 'Sportsbook: Unavailable');
     const spreadCsv = header + ',spread_line\n' + csv2026.split('\n')[1] + ',';
-    for (const [raw, expected] of [['3.5', 'Washington Commanders −3.5'], ['-2', 'Cincinnati Bengals −2'], ['0', 'Pick’em'], ['', 'Unavailable'], ['NA', 'Unavailable']]) {
+    for (const [raw, expected] of [['3.5', 'Washington Commanders by 3.5 points'], ['-2', 'Cincinnati Bengals by 2.0 points'], ['0', 'Even matchup'], ['', 'Unavailable'], ['NA', 'Unavailable']]) {
         const parsed = h.context.parseCSV(spreadCsv + raw, true)[0];
         upcoming[0].spread_line = parsed.spread_line;
         h.run('renderWeeklySchedule()');
-        assert.equal(h.node('weekly-games').children[0].children[3].textContent, 'Betting spread: ' + expected);
-        assert.equal(h.node('matchup-spread').textContent, 'Betting spread (Week 11): ' + expected);
+        assert.equal(h.node('weekly-games').children[0].children[3].textContent, 'Sportsbook: ' + expected);
+        assert.equal(h.node('matchup-spread').textContent, 'Sportsbook: ' + expected);
     }
     await h.node('matchup-venue').change('neutral');
     assert.match(h.node('matchup-spread').textContent, /No scheduled game/);
     await h.node('matchup-venue').change('b');
-    h.run("location.hash = ''; showView()");
+    assert.equal(h.node('matchup-method').value, 'pbp');
 
-    // Switch back: End Week stays where the user put it (Week 10); the forced Start Week returns to Week 2.
-    await h.node('method-select').change('pd');
+    // Switch methods from the matchup view and keep the selected week.
+    await h.node('matchup-method').change('pd');
+    assert.equal(h.node('method-select').value, 'pd');
+    assert.equal(h.node('schedule-week').value, '11');
+    assert.match(h.node('schedule-context').textContent, /Point Differential/);
+    h.run("location.hash = ''; showView()");
     assert.equal(h.node('start-week-select').value, '2');
     assert.equal(h.node('end-week-select').value, '10');
     assert.equal(h.node('start-week-select').disabled, false);
@@ -379,7 +383,7 @@ function assertSnapshotResults(h, snap, season) {
     assert.equal(missing.run('appState.currentRatings.length'), 0);
     missing.run("location.hash = '#matchup'; showView()");
     assert.match(missing.node('schedule-context').textContent, /^Efficiency predictions unavailable: Efficiency data for 2026 could not be loaded/);
-    assert.ok(missing.node('weekly-games').children.every(b => b.disabled && b.children[2].textContent === 'Prediction unavailable'));
+    assert.ok(missing.node('weekly-games').children.every(b => b.disabled && b.children[2].textContent === 'Model: Unavailable'));
     missing.run("location.hash = ''; showView()");
     await missing.node('method-select').change('pd');
     assert.equal(lastRender(missing).results.method, 'pd');
@@ -474,7 +478,7 @@ function assertSnapshotResults(h, snap, season) {
     await race.node('matchup-venue').change('a');
     const ramsRaiders = forecastOf(s2001, w17, 'LAR', 'LV', 'a');
     assert.deepEqual(Array.from(s2001.calibration.trainingSeasons), [1999, 2000]);
-    assert.equal(race.node('matchup-result').textContent, `${ramsRaiders > 0 ? 'St. Louis Rams' : 'Oakland Raiders'} by ${Math.abs(ramsRaiders).toFixed(1)} points`);
+    assert.equal(race.node('matchup-result').textContent, `Model: ${ramsRaiders > 0 ? 'St. Louis Rams' : 'Oakland Raiders'} by ${Math.abs(ramsRaiders).toFixed(1)} points`);
     const forecast2001 = race.context.weeklyForecast(2001, 10);
     assert.equal(forecast2001.throughWeek, 9);
     assert.equal(forecast2001.results.ratings.length, 31);
