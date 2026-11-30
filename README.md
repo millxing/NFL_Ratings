@@ -49,7 +49,7 @@ Efficiency rules (the files and code still use the short name `pbp`):
 
 `data/pbp/manifest.js` lists the published seasons and weeks. `data/pbp/season-YYYY.js` holds one season's weekly team summaries: rank, games, Offense and Defense in percent, special-teams EPA per game, Offense, Defense and Special teams in points, points, the reference Point Differential rating, home-field advantage and the game-slate digest. Each season file and its manifest entry also hold the season's calibration: the point weights, the two forecast share curves (Efficiency and Point Differential) and the forecast home-field advantage. Point Differential forecasts read their curve from the manifest; if the manifest cannot load, the calculator says the forecast is unavailable. A partial-week snapshot also stores the digest of the earlier weeks and one line per included game of that week. The files are scripts, so they also load when you open the HTML file directly. The page loads a season file only when it is needed.
 
-Current coverage: 2001–2025 regular seasons from Week 2 or 3, and 2026 Weeks 3–11 (Week 11 partial: 12 of 13 games, built November 23, 2026).
+Current coverage: 2001–2025 regular seasons from Week 2 or 3, and 2026 Weeks 3–12 (Week 12 partial: 15 of 16 games, built November 30, 2026).
 
 The files are built by a separate, private project (the `ratings.site` producer), which holds the raw play-by-play data, the model and the Python environment. They stay out of this repository. To refresh 2026 (for example on Monday morning and again after Monday night), run that project's `./update.sh`. It downloads and verifies the latest play-by-play, rebuilds `data/pbp` and runs all tests, but does not publish.
 
